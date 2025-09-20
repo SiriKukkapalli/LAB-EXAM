@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>College Assignment Tracker</title>
+  <style>
+    :root {
+      --bg:#f6f9fc;
+      --card:#ffffff;
+      --accent:#2563eb;
+      --muted:#6b7280;
+    }
+    *{box-sizing:border-box;}
+    body {
+      margin:0;
+      min-height:100vh;
+      display:flex;
+      justify-content:center;
+      padding:30px;
+      font-family:Arial, sans-serif;
+      background:var(--bg);
+    }
+    .app {
+      width:100%;
+      max-width:750px;
+      background:var(--card);
+      border-radius:12px;
+      padding:20px;
+      box-shadow:0 6px 18px rgba(20,20,30,0.1);
+    }
+    header h1 { margin:0; font-size:1.5rem; }
+    .subtitle { color:var(--muted); margin:5px 0 15px; font-size:0.9rem; }
+    .task-form, .controls {
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      margin-bottom:15px;
+    }
+    input, select {
+      flex:1;
+      padding:10px;
+      border:1px solid #ccc;
+      border-radius:8px;
+      font-size:0.9rem;
+    }
+    button {
+      padding:10px 15px;
+      border:none;
+      border-radius:8px;
+      cursor:pointer;
+      font-weight:600;
+    }
+    #addBtn, .controls button { background:var(--accent); color:#fff; }
+    #addBtn:hover, .controls button:hover { opacity:0.9; }
+    .task-list { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:10px; }
+    .task-item {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      padding:12px;
+      border-radius:10px;
+      background:#f9fbff;
+      border:1px solid #e5eaf0;
+    }
+    .task-left { display:flex; gap:10px; align-items:center; flex:1; }
+    .checkbox {
+      width:18px; height:18px;
+      border:2px solid #ccc;
+      border-radius:4px;
+      cursor:pointer;
+      display:flex; align-items:center; justify-content:center;
+    }
+    .checkbox.checked { background:var(--accent); border-color:var(--accent); color:white; }
+    .task-meta { display:flex; flex-direction:column; }
+    .task-title { font-weight:600; }
+    .task-sub { font-size:0.8rem; color:var(--muted); }
+    .completed .task-title { text-decoration:line-through; color:var(--muted); }
+    .btn-icon { background:transparent; border:none; cursor:pointer; font-size:1.1rem; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>📚 College Assignment Tracker</h1>
+      <p class="subtitle">Track assignments with subject, due date, filters and localStorage.</p>
+    </header>
+
+    <section class="task-form">
+      <input id="subject" type="text" placeholder="Subject (e.g., Math)">
+      <input id="task" type="text" placeholder="Assignment title">
+      <input id="dueDate" type="date">
+      <button id="addBtn">➕ Add</button>
+    </section>
+
+    <section class="controls">
+      <input id="search" type="text" placeholder="🔎 Search...">
+      <select id="filterStatus">
+        <option value="all">All</option>
+        <option value="active">Active</option>
+        <option value="completed">Completed</option>
+      </select>
+      <select id="sortBy">
+        <option value="created">Sort: Created</option>
+        <option value="due">Sort: Due Date</option>
+      </select>
+      <button id="clearCompleted">🧹 Clear Completed</button>
+    </section>
+
+    <ul id="taskList" class="task-list"></ul>
+  </div>
+
+  <script>
+    const subjectInput=document.getElementById("subject");
+    const taskInput=document.getElementById("task");
+    const dateInput=document.getElementById("dueDate");
+    const addBtn=document.getElementById("addBtn");
+    const taskList=document.getElementById("taskList");
+    const searchInput=document.getElementById("search");
+    const filterStatus=document.getElementById("filterStatus");
+    const sortBy=document.getElementById("sortBy");
+    const clearCompleted=document.getElementById("clearCompleted");
+
+    let tasks=JSON.parse(localStorage.getItem("tasks"))||[];
+
+    function save(){ localStorage.setItem("tasks",JSON.stringify(tasks)); }
+
+    function render(){
+      taskList.innerHTML="";
+      let filter=searchInput.value.toLowerCase();
+      let filtered=tasks.filter(t=> 
+        t.subject.toLowerCase().includes(filter) || t.title.toLowerCase().includes(filter)
+      );
+      if(filterStatus.value==="active") filtered=filtered.filter(t=>!t.completed);
+      if(filterStatus.value==="completed") filtered=filtered.filter(t=>t.completed);
+      if(sortBy.value==="due"){
+        filtered.sort((a,b)=>(a.due||"9999-12-31").localeCompare(b.due||"9999-12-31"));
+      }
+      filtered.forEach((task,idx)=>{
+        const li=document.createElement("li");
+        li.className="task-item"+(task.completed?" completed":"");
+        
+        const left=document.createElement("div"); left.className="task-left";
+        const cb=document.createElement("div"); cb.className="checkbox"; 
+        if(task.completed) cb.classList.add("checked"); 
+        cb.textContent=task.completed?"✓":"";
+        cb.onclick=()=>{ task.completed=!task.completed; save(); render(); };
+
+        const meta=document.createElement("div"); meta.className="task-meta";
+        const title=document.createElement("div"); title.className="task-title"; title.textContent=task.title;
+        const sub=document.createElement("div"); sub.className="task-sub";
+        sub.textContent=`${task.subject} ${task.due?("• Due: "+task.due):""}`;
+        meta.appendChild(title); meta.appendChild(sub);
+
+        left.appendChild(cb); left.appendChild(meta);
+        const remove=document.createElement("button"); remove.className="btn-icon"; remove.textContent="❌";
+        remove.onclick=()=>{ tasks.splice(idx,1); save(); render(); };
+
+        li.appendChild(left); li.appendChild(remove);
+        taskList.appendChild(li);
+      });
+    }
+
+    addBtn.onclick=()=>{
+      if(subjectInput.value.trim() && taskInput.value.trim()){
+        tasks.push({subject:subjectInput.value,title:taskInput.value,due:dateInput.value,completed:false,created:Date.now()});
+        save(); render();
+        subjectInput.value=""; taskInput.value=""; dateInput.value="";
+      }
+    };
+    clearCompleted.onclick=()=>{ tasks=tasks.filter(t=>!t.completed); save(); render(); };
+    searchInput.oninput=render; filterStatus.onchange=render; sortBy.onchange=render;
+    render();
+  </script>
+</body>
+</html>
